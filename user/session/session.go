@@ -1,13 +1,13 @@
 package session
 
 import (
-
-
-	"log"
 	"fmt"
+	"log"
 	"net/http"
-	"github.com/govwa/util/config"
+	"strings"
+
 	"github.com/gorilla/sessions"
+	"github.com/govwa/util/config"
 )
 
 type Self struct{}
@@ -16,7 +16,36 @@ func New() *Self {
 	return &Self{}
 }
 
-var store = sessions.NewCookieStore([]byte(config.Cfg.Sessionkey))
+var store *sessions.CookieStore
+
+// InitStore builds the cookie store from the session keys in the environment.
+// It returns an error when a key is missing or too short.
+func InitStore() error {
+	hashKey, encryptionKey, err := config.LoadSessionKeys()
+	if err != nil {
+		return err
+	}
+	store = sessions.NewCookieStore(hashKey, encryptionKey)
+	store.Options = cookieOptions(3600)
+	return nil
+}
+
+// MustInitStore stops the process when the session keys are not configured.
+func MustInitStore() {
+	if err := InitStore(); err != nil {
+		log.Fatalf("refusing to start: %v", err)
+	}
+}
+
+func cookieOptions(maxAge int) *sessions.Options {
+	return &sessions.Options{
+		Path:     "/",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   strings.HasPrefix(strings.ToLower(config.Cfg.Webserver), "https://"),
+		SameSite: http.SameSiteLaxMode,
+	}
+}
 
 func (self *Self) SetSession(w http.ResponseWriter, r *http.Request, data map[string]string) {
 	session, err := store.Get(r, "govwa")
@@ -25,11 +54,7 @@ func (self *Self) SetSession(w http.ResponseWriter, r *http.Request, data map[st
 		log.Println(err.Error())
 	}
 
-	session.Options = &sessions.Options{
-		Path:     "/",
-		MaxAge:   3600,
-		HttpOnly: false, //set to false for xss :) 
-	}
+	session.Options = cookieOptions(3600)
 
 	session.Values["govwa_session"] = true
 
@@ -64,10 +89,7 @@ func (self *Self) DeleteSession(w http.ResponseWriter, r *http.Request) {
 		log.Println(err.Error())
 	}
 	
-	session.Options = &sessions.Options{
-		MaxAge:   -1,
-		HttpOnly: false, //set to false for xss :) 
-	}
+	session.Options = cookieOptions(-1)
 
 	session.Values["govwa_session"] = false
 	err = session.Save(r, w) //safe session and send it to client as cookie

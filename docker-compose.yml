@@ -6,6 +6,9 @@ services:
     ports:
     - "8888:8888"
     restart: always
+    environment:
+      - GOVWA_SESSION_KEY=${GOVWA_SESSION_KEY:?set GOVWA_SESSION_KEY (openssl rand -hex 32)}
+      - GOVWA_SESSION_ENCRYPTION_KEY=${GOVWA_SESSION_ENCRYPTION_KEY:?set GOVWA_SESSION_ENCRYPTION_KEY (openssl rand -hex 32)}
     volumes:
       - .:/app
     depends_on:

@@ -38,12 +38,20 @@ config.json file is located in config directory.
     "sqlhost": "localhost",
     "sqlport": "3306",
     "webserver": "http://localhost",
-    "webport": "8888",
-
-    "sessionkey:": "G0Vw444"
+    "webport": "8888"
 }
 
 ```
+#### Session keys
+---
+GoVWA signs and encrypts its session cookie with two keys read from the environment. It refuses to start if either is missing, `GOVWA_SESSION_KEY` is shorter than 32 bytes, or `GOVWA_SESSION_ENCRYPTION_KEY` is not exactly 32 bytes. Both are hex-encoded; generate fresh random values and never commit them:
+
+```
+export GOVWA_SESSION_KEY=$(openssl rand -hex 32)
+export GOVWA_SESSION_ENCRYPTION_KEY=$(openssl rand -hex 32)
+```
+Changing the keys logs out all existing sessions.
+
 Run GoVWA 
 ```
 go run app.go 
@@ -70,7 +78,10 @@ Open the URL to access GoVWA and follow the setup instruction to create database
 ```
 git clone https://github.com/0c34/govwa.git
 
-inside govwa directory:
+inside govwa directory, create a .env file with the session keys (it is git-ignored):
+echo "GOVWA_SESSION_KEY=$(openssl rand -hex 32)" > .env
+echo "GOVWA_SESSION_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
+
 docker-compose up --build
 
 stop running process using

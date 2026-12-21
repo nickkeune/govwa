@@ -5,7 +5,5 @@
     "sqlhost": "db-mysql",
     "sqlport": "3306",
     "webserver": "http://localhost",
-    "webport": "8888",
-
-    "sessionkey:": "G0Vw444"
+    "webport": "8888"
 }

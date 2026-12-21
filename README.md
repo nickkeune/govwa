@@ -81,6 +81,7 @@ docker-compose down --remove-orphans --volumes
 
 ```
 MySQL is not published on the host; the app reaches it as `db-mysql:3306` on the compose network.
+MySQL only applies `MYSQL_PASSWORD`/`MYSQL_ROOT_PASSWORD` when it initializes an empty data volume. When changing them (or upgrading an existing setup), run `docker-compose down --remove-orphans --volumes` first so the database is re-created with the new values.
 
 GoVWA users:
 

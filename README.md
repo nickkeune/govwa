@@ -33,7 +33,7 @@ config.json file is located in config directory.
 ```
 {
     "user": "root",
-    "password": "root",
+    "password": "",
     "dbname": "govwa",
     "sqlhost": "localhost",
     "sqlport": "3306",
@@ -44,6 +44,8 @@ config.json file is located in config directory.
 }
 
 ```
+The database password can be supplied through the `GOVWA_DB_PASSWORD` environment variable instead of `config.json`; when set, it overrides the `password` field.
+
 Run GoVWA 
 ```
 go run app.go 
@@ -71,12 +73,15 @@ Open the URL to access GoVWA and follow the setup instruction to create database
 git clone https://github.com/0c34/govwa.git
 
 inside govwa directory:
+cp .env.example .env   # then set strong values for MYSQL_PASSWORD and MYSQL_ROOT_PASSWORD
 docker-compose up --build
 
 stop running process using
 docker-compose down --remove-orphans --volumes
 
 ```
+MySQL is not published on the host; the app reaches it as `db-mysql:3306` on the compose network.
+MySQL only applies `MYSQL_PASSWORD`/`MYSQL_ROOT_PASSWORD` when it initializes an empty data volume. When changing them (or upgrading an existing setup), run `docker-compose down --remove-orphans --volumes` first so the database is re-created with the new values.
 
 GoVWA users:
 

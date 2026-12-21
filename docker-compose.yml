@@ -8,20 +8,21 @@ services:
     restart: always
     volumes:
       - .:/app
+    environment:
+      - GOVWA_DB_PASSWORD=${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env (see .env.example)}
     depends_on:
       - db-mysql
 
   db-mysql:
-    image: mysql:5.7
-    command: mysqld --sql_mode=""
+    image: mysql:8.0
+    # MySQL 8.0 defaults minus ONLY_FULL_GROUP_BY, which the login query relies on; strict mode stays on.
+    command: mysqld --sql-mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
     container_name: db_mysql
-    ports: 
-      - 3307:3306
-    environment: 
+    # No published ports: the web container reaches MySQL as db-mysql:3306 on the compose network.
+    # For local debugging only, bind to loopback, e.g. "127.0.0.1:3307:3306".
+    environment:
       - MYSQL_ROOT_HOST=mysql-host
       - MYSQL_USER=govwauser
-      - MYSQL_PASSWORD=govwaP@ss
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env (see .env.example)}
       - MYSQL_DATABASE=govwa
-      - MYSQL_ROOT_PASSWORD=admin321
-    
-  
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env (see .env.example)}

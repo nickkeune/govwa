@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	DropUsersTable = `DROP TABLE IF EXISTS Users`
+	DropUsersTable = `DROP TABLE Users`
 
 	CreateUsersTable = `CREATE TABLE Users (
 		id int(10) NOT NULL AUTO_INCREMENT,
@@ -18,9 +18,7 @@ const (
 
 	InsertUsers = `INSERT INTO Users VALUES (1,'admin','9f3b6fa4703a5ba96fda0dee48ec76fc'),(2,'user1','ff1d5c0015a535b01a5d03a373bf06f6')`
 
-	DropProfilesTable = `DROP TABLE IF EXISTS Profile`
-
-	CreateProfilesTable = `CREATE TABLE Profile (
+	CreateProfilesTable = `CREATE TABLE IF NOT EXISTS Profile (
 		profile_id int(10) NOT NULL AUTO_INCREMENT,
 		user_id int(10) NOT NULL,
 		full_name varchar(100) NOT NULL,
@@ -29,7 +27,7 @@ const (
 		PRIMARY KEY (profile_id)
 	  ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=latin1`
 
-	InsertProfile = `INSERT INTO Profile VALUES (1,1,'Andro','Jakarta','08882112345'),(2,2,'Rocky','Bandung','08882112345')`
+	InsertProfile = `INSERT IGNORE INTO Profile VALUES (1,1,'Andro','Jakarta','08882112345'),(2,2,'Rocky','Bandung','08882112345')`
 )
 
 var DB *sql.DB
@@ -58,39 +56,23 @@ func isInstalled() (bool, error) {
 	return cnt > 0, nil
 }
 
+/* CREATE TABLE fails if Users already exists, so a concurrent setup request cannot reset an installed database */
 func createUsersTable() error {
-
-	DB, err = database.Connect()
-	if err != nil {
+	if _, err := DB.Exec(CreateUsersTable); err != nil {
 		return err
 	}
-
-	_, err = DB.Exec(DropUsersTable)
-	if err != nil {
-		return err
-	}
-	_, err = DB.Exec(CreateUsersTable)
-	if err != nil {
-		return err
-	}
-	_, err = DB.Exec(InsertUsers)
-	if err != nil {
+	if _, err := DB.Exec(InsertUsers); err != nil {
+		DB.Exec(DropUsersTable)
 		return err
 	}
 	return nil
 }
 
 func createProfileTable() error {
-	_, err = DB.Exec(DropProfilesTable)
-	if err != nil {
+	if _, err := DB.Exec(CreateProfilesTable); err != nil {
 		return err
 	}
-	_, err = DB.Exec(CreateProfilesTable)
-	if err != nil {
-		return err
-	}
-	_, err = DB.Exec(InsertProfile)
-	if err != nil {
+	if _, err := DB.Exec(InsertProfile); err != nil {
 		return err
 	}
 	return nil

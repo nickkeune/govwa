@@ -133,21 +133,12 @@ func setupActionHandler(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 		res := []JsonResp{}
 		loginUrl := util.ToHTML(fmt.Sprintf(`<a href=%slogin>Login</a>`, config.Fullurl))
 
-		err = createUsersTable() //create users table
-		if err != nil {
-			res = append(res, JsonResp{
-				Status:  "0",
-				Message: err.Error(),
-			})
-		} else {
-			res = append(res, JsonResp{
-				Status:  "1",
-				Message: "Create Users Table Success Please " + string(loginUrl),
-			})
+		/* Profile first, Users last: the Users table marks the install as complete */
+		DB, err = database.Connect()
+		if err == nil {
+			defer DB.Close()
+			err = createProfileTable()
 		}
-
-		err = createProfileTable() //create profilet table
-
 		if err != nil {
 			res = append(res, JsonResp{
 				Status:  "0",
@@ -158,6 +149,19 @@ func setupActionHandler(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 				Status:  "1",
 				Message: "Create Profile Table Success Please " + string(loginUrl),
 			})
+
+			err = createUsersTable()
+			if err != nil {
+				res = append(res, JsonResp{
+					Status:  "0",
+					Message: err.Error(),
+				})
+			} else {
+				res = append(res, JsonResp{
+					Status:  "1",
+					Message: "Create Users Table Success Please " + string(loginUrl),
+				})
+			}
 		}
 
 		res = append(res, JsonResp{

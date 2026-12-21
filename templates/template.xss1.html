@@ -15,7 +15,7 @@
                         <input type="submit" class="btn btn-small btn-primary" value="Search">
                     </div>
                    </form>
-                   <p>{{.term}}</p>
+                   <p>{{if .term}}{{if .found}}<b>{{.term}}</b>{{else}}<b><i>{{.term}}</i></b> not found{{end}}{{end}}</p>
                    <p>{{.details}}</p>
                 </div>
                 <div class="more-info">

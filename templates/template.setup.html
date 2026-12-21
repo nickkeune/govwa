@@ -39,7 +39,7 @@
         }
         $("#action").on('click',function(){
             var data = $("#myform").serialize();
-            var url = "{{.weburl}}setupaction";
+            var url = "/setupaction";
             var cssclass = "";
 
             $.post(url, data)

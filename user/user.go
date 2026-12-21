@@ -5,9 +5,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"crypto/md5"
 	"database/sql"
-	"encoding/hex"
 	"html/template"
 
 	"github.com/govwa/util"
@@ -17,16 +15,8 @@ import (
 	"github.com/govwa/util/middleware"
 
 	"github.com/julienschmidt/httprouter"
+	"golang.org/x/crypto/bcrypt"
 )
-
-/*
-uname : admin
-pass : govwaadmin
-
-uname : user1
-pass : govwauser1
-
-*/
 
 type Self struct{} //oop like syntax
 
@@ -85,7 +75,7 @@ func loginAction(w http.ResponseWriter, r *http.Request, _ httprouter.Params) bo
 
 	/* handler for login action */
 	uname := r.FormValue("username")
-	pass := Md5Sum(r.FormValue("password"))
+	pass := r.FormValue("password")
 
 	uData := checkUserQuery(uname, pass) //handle user data from db
 	if uData.cnt == 1 {
@@ -131,33 +121,45 @@ type UserData struct {
 
 var db *sql.DB
 
+// dummyHash is compared against when the username does not exist, so that
+// lookups for unknown users take as long as lookups for real ones.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("govwa-dummy-password"), bcrypt.DefaultCost)
+
 func checkUserQuery(username, pass string) *UserData {
-	/* this function will check rows num which return from query */
+	/* cnt is 1 only when the user exists and the password matches its bcrypt hash */
+	var uData = UserData{} //inisialize empty userdata
+
 	db, err := database.Connect()
 	if err != nil {
 		log.Println(err.Error())
+		return &uData
 	}
 
-	var uData = UserData{} //inisialize empty userdata
-
 	const (
-		sql = `SELECT id, uname, COUNT(*) as cnt
+		sql = `SELECT id, uname, pass
 						FROM Users 
-						WHERE uname=? 
-						AND pass=?`)
+						WHERE uname=?`)
 
 	stmt, err := db.Prepare(sql)
 	if err != nil {
 		log.Println(err.Error())
+		return &uData
 	}
 	defer stmt.Close()
-	err = stmt.QueryRow(username, pass).Scan(&uData.id, &uData.uname, &uData.cnt)
+
+	var id int
+	var uname, hash string
+	err = stmt.QueryRow(username).Scan(&id, &uname, &hash)
+	if err != nil {
+		bcrypt.CompareHashAndPassword(dummyHash, []byte(pass))
+		return &uData
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(pass)) != nil {
+		return &uData
+	}
+
+	uData.id = id
+	uData.uname = uname
+	uData.cnt = 1
 	return &uData
-
-}
-
-func Md5Sum(text string) string {
-	hasher := md5.New()
-	hasher.Write([]byte(text))
-	return hex.EncodeToString(hasher.Sum(nil))
 }

@@ -80,10 +80,7 @@ docker-compose down --remove-orphans --volumes
 
 GoVWA users:
 
-|uname|password|
-|-----|--------|
-|admin|govwaadmin|
-|user1|govwauser1|
+Setup creates the users `admin` and `user1`. Set `GOVWA_ADMIN_PASSWORD` and `GOVWA_USER1_PASSWORD` in the server environment to choose their passwords; otherwise setup generates random passwords and prints them once to the server log. Passwords are stored as bcrypt hashes.
 
 Explore the vulnerability.
 

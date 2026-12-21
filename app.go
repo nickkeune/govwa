@@ -9,6 +9,7 @@ import (
 	"github.com/govwa/setting"
 	"github.com/govwa/setup"
 	"github.com/govwa/user"
+	"github.com/govwa/user/session"
 	"github.com/govwa/util"
 	"github.com/govwa/util/config"
 	"github.com/govwa/util/middleware"
@@ -45,6 +46,8 @@ func indexHandler(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 func main() {
 
 	fmt.Println(banner)
+
+	session.MustInitStore()
 
 	mw := middleware.New()
 	router := httprouter.New()

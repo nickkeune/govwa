@@ -14,7 +14,6 @@ type Config struct{
 	Sqlport string
 	Webserver string
 	Webport string
-	Sessionkey string
 }
 
 var Cfg *Config

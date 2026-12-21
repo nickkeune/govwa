@@ -8,3 +8,4 @@ config
 *.out
 
 config/config.json
+.env

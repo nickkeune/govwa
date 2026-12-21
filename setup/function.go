@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
+	"fmt"
 	"log"
 	"os"
 
@@ -55,6 +56,11 @@ func createUsersTable() error {
 		return err
 	}
 
+	users, err := hashSeedUsers()
+	if err != nil {
+		return err
+	}
+
 	_, err = DB.Exec(DropUsersTable)
 	if err != nil {
 		return err
@@ -63,9 +69,14 @@ func createUsersTable() error {
 	if err != nil {
 		return err
 	}
-	for _, u := range seedUsers {
-		if err = insertSeedUser(u.id, u.uname, u.passwordEnv); err != nil {
+	for _, u := range users {
+		if _, err = DB.Exec(InsertUser, u.id, u.uname, u.hash); err != nil {
 			return err
+		}
+	}
+	for _, u := range users {
+		if u.generatedPassword != "" {
+			log.Printf("Generated password for GoVWA user %q: %s (set %s to choose your own)", u.uname, u.generatedPassword, u.passwordEnv)
 		}
 	}
 	return nil
@@ -80,31 +91,37 @@ var seedUsers = []struct {
 	{2, "user1", "GOVWA_USER1_PASSWORD"},
 }
 
-// insertSeedUser stores a bcrypt hash of the password taken from passwordEnv,
-// or of a random password that is printed once to the server log.
-func insertSeedUser(id int, uname, passwordEnv string) error {
-	password := os.Getenv(passwordEnv)
-	generated := password == ""
-	if generated {
-		password, err = randomPassword()
-		if err != nil {
-			return err
+type seedUser struct {
+	id                int
+	uname             string
+	passwordEnv       string
+	hash              string
+	generatedPassword string
+}
+
+// hashSeedUsers bcrypt-hashes each seed user's password, taken from its
+// passwordEnv or generated randomly, before any table is touched.
+func hashSeedUsers() ([]seedUser, error) {
+	users := make([]seedUser, 0, len(seedUsers))
+	for _, s := range seedUsers {
+		u := seedUser{id: s.id, uname: s.uname, passwordEnv: s.passwordEnv}
+		password := os.Getenv(s.passwordEnv)
+		if password == "" {
+			generated, err := randomPassword()
+			if err != nil {
+				return nil, err
+			}
+			password = generated
+			u.generatedPassword = generated
 		}
+		hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %v", s.passwordEnv, err)
+		}
+		u.hash = string(hash)
+		users = append(users, u)
 	}
-
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return err
-	}
-
-	if _, err = DB.Exec(InsertUser, id, uname, string(hash)); err != nil {
-		return err
-	}
-
-	if generated {
-		log.Printf("Generated password for GoVWA user %q: %s (set %s to choose your own)", uname, password, passwordEnv)
-	}
-	return nil
+	return users, nil
 }
 
 func randomPassword() (string, error) {

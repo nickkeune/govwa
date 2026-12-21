@@ -77,7 +77,7 @@ func setupActionHandler(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 		} else {
 			res = append(res, JsonResp{
 				Status:  "1",
-				Message: "Create Users Table Success Please " + string(loginUrl),
+				Message: "Create Users Table Success. User passwords are printed in the server log. Please " + string(loginUrl),
 			})
 		}
 

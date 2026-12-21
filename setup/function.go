@@ -42,9 +42,28 @@ var err error
 	}
 }*/
 
+const checkUsersTable = `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'Users'`
+
+func isInstalled() (bool, error) {
+	db, err := database.Connect()
+	if err != nil {
+		return false, err
+	}
+	defer db.Close()
+
+	var cnt int
+	if err := db.QueryRow(checkUsersTable).Scan(&cnt); err != nil {
+		return false, err
+	}
+	return cnt > 0, nil
+}
+
 func createUsersTable() error {
 
 	DB, err = database.Connect()
+	if err != nil {
+		return err
+	}
 
 	_, err = DB.Exec(DropUsersTable)
 	if err != nil {

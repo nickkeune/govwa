@@ -22,6 +22,7 @@ func Connect() (*sql.DB, error) {
 		return nil, err
 	}
 	_, err = db.Exec("CREATE DATABASE IF NOT EXISTS " + config.Dbname)
+	db.Close()
 
 	if err != nil {
 		return nil, err

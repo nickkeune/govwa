@@ -14,6 +14,7 @@
 
                 <form id="myform">
                     <input type="hidden" name="act" value="cr">
+                    <input type="hidden" name="csrf_token" value="{{.csrf_token}}">
                     <button type="button" class="btn btn-primary" id="action">Create / Reset</button>
                 </form>
                 <br>
@@ -38,7 +39,7 @@
         }
         $("#action").on('click',function(){
             var data = $("#myform").serialize();
-            var url = "{{.weburl}}setupaction";
+            var url = "/setupaction";
             var cssclass = "";
 
             $.post(url, data)

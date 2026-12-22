@@ -50,6 +50,7 @@ func LoginViewHandler(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 	ok, err := database.CheckDatabase()
 	if !ok || err != nil{
 		util.Redirect(w, r, "setup", 302) //if no database will redirect to setup page
+		return
 	}
 	
 	/* value of data will send to client over template */
@@ -61,6 +62,7 @@ func LoginViewHandler(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 
 	if s.IsLoggedIn(r) { //if user session isset wkwk redirect to index page
 		util.Redirect(w, r, "index", 302)
+		return
 	}
 
 	if r.Method == "POST" {
@@ -70,6 +72,7 @@ func LoginViewHandler(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 		}else{
 			if loginAction(w, r, ps) {
 				util.Redirect(w, r, "index", 302)
+				return
 			} else {
 				//the best solution instead of using ajax request
 				data["message"] = template.HTML("<div id=\"message\" class=\"alert alert-danger\"><p>Incorrect Username or Password</p></div>")

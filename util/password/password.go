@@ -35,6 +35,7 @@ func Verify(stored, plain string) (ok bool, needsRehash bool) {
 		return true, err != nil || c < cost
 	}
 
+	CompareDummy(plain) // keep legacy checks as slow as bcrypt ones
 	sum := md5.Sum([]byte(plain))
 	legacy := hex.EncodeToString(sum[:])
 	if subtle.ConstantTimeCompare([]byte(strings.ToLower(stored)), []byte(legacy)) == 1 {

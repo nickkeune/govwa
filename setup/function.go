@@ -1,9 +1,8 @@
 package setup
 
 import (
-	"database/sql"
-
 	"github.com/govwa/util/database"
+	"github.com/govwa/util/password"
 )
 
 const (
@@ -16,7 +15,7 @@ const (
 		PRIMARY KEY (id)
 	  ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=latin1`
 
-	InsertUsers = `INSERT INTO Users VALUES (1,'admin','9f3b6fa4703a5ba96fda0dee48ec76fc'),(2,'user1','ff1d5c0015a535b01a5d03a373bf06f6')`
+	InsertUsers = `INSERT INTO Users (id, uname, pass) VALUES (1,'admin',?),(2,'user1',?)`
 
 	DropProfilesTable = `DROP TABLE IF EXISTS Profile`
 
@@ -32,46 +31,48 @@ const (
 	InsertProfile = `INSERT INTO Profile VALUES (1,1,'Andro','Jakarta','08882112345'),(2,2,'Rocky','Bandung','08882112345')`
 )
 
-var DB *sql.DB
-var err error
-
-/*func init() {
-	DB, err = database.Connect()
-	if err != nil {
-		log.Println(err.Error())
-	}
-}*/
+/* default accounts, stored as bcrypt hashes */
+var defaultPasswords = []string{"govwaadmin", "govwauser1"}
 
 func createUsersTable() error {
-
-	DB, err = database.Connect()
-
-	_, err = DB.Exec(DropUsersTable)
+	db, err := database.Connect()
 	if err != nil {
 		return err
 	}
-	_, err = DB.Exec(CreateUsersTable)
-	if err != nil {
+
+	hashes := make([]interface{}, 0, len(defaultPasswords))
+	for _, plain := range defaultPasswords {
+		h, err := password.Hash(plain)
+		if err != nil {
+			return err
+		}
+		hashes = append(hashes, h)
+	}
+
+	if _, err = db.Exec(DropUsersTable); err != nil {
 		return err
 	}
-	_, err = DB.Exec(InsertUsers)
-	if err != nil {
+	if _, err = db.Exec(CreateUsersTable); err != nil {
+		return err
+	}
+	if _, err = db.Exec(InsertUsers, hashes...); err != nil {
 		return err
 	}
 	return nil
 }
 
 func createProfileTable() error {
-	_, err = DB.Exec(DropProfilesTable)
+	db, err := database.Connect()
 	if err != nil {
 		return err
 	}
-	_, err = DB.Exec(CreateProfilesTable)
-	if err != nil {
+	if _, err = db.Exec(DropProfilesTable); err != nil {
 		return err
 	}
-	_, err = DB.Exec(InsertProfile)
-	if err != nil {
+	if _, err = db.Exec(CreateProfilesTable); err != nil {
+		return err
+	}
+	if _, err = db.Exec(InsertProfile); err != nil {
 		return err
 	}
 	return nil

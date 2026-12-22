@@ -5,50 +5,37 @@ import (
 	"time"
 )
 
-func SetCookieLevel(w http.ResponseWriter, r *http.Request, cookievalue string){
-
-	level := cookievalue
-	if level == "" {
-		level = "low"
-	}
-	SetCookie(w,"Level",level)
-
-}
-
-func CheckLevel(r *http.Request) bool {
-	level := GetCookie(r, "Level")
-	if level == "" || level == "low" {
-		return false //set default level to low
-	} else if level == "high" {
-		return true //level == high
-	} else {
-		return false // level == low
-	}
-}
-
 /* cookie setter getter */
 
-func SetCookie(w http.ResponseWriter, name, value string){
+func SetCookie(w http.ResponseWriter, name, value string) {
 	cookie := http.Cookie{
-		//Path : "/",
-		//Domain : "localhost",
-		Name: name, 
-		Value: value,
+		Path:     "/",
+		Name:     name,
+		Value:    value,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
 	}
 	http.SetCookie(w, &cookie)
 }
 
-func GetCookie(r *http.Request, name string)string{
-	cookie, _ := r.Cookie(name)
+func GetCookie(r *http.Request, name string) string {
+	cookie, err := r.Cookie(name)
+	if err != nil {
+		return ""
+	}
 	return cookie.Value
 }
 
-func DeleteCookie(w http.ResponseWriter, cookies []string){
-	for _,name := range cookies{
+func DeleteCookie(w http.ResponseWriter, cookies []string) {
+	for _, name := range cookies {
 		cookie := &http.Cookie{
+			Path:     "/",
 			Name:     name,
 			Value:    "",
-			Expires: time.Unix(0, 0),
+			Expires:  time.Unix(0, 0),
+			MaxAge:   -1,
+			HttpOnly: true,
+			SameSite: http.SameSiteLaxMode,
 		}
 		http.SetCookie(w, cookie)
 	}

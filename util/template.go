@@ -14,6 +14,7 @@ func SafeRender(w http.ResponseWriter, r *http.Request, name string, data map[st
 	s := session.New()
 	sid := s.GetSession(r, "id")//make uid available to all page
 	data["uid"] = sid
+	data["csrf_token"] = s.GetSession(r, session.CSRFKey)
 
 	template := template.Must(template.ParseGlob("templates/*"))
 	err := template.ExecuteTemplate(w, name, data)

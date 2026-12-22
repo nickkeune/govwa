@@ -47,6 +47,9 @@ func setupViewHandler(w http.ResponseWriter, r *http.Request, _ httprouter.Param
 	ok, err := database.CheckDatabase()
 
 	if !ok || err != nil {
+		if err == nil {
+			err = fmt.Errorf("database is not set up")
+		}
 		info = fmt.Sprintf(`<div id="info" class="alert alert-danger">%s
 							<a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a></div>`, err.Error())
 		data["error"] = util.ToHTML(info)
@@ -68,7 +71,7 @@ func setupActionHandler(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 		res := []JsonResp{}
 		loginUrl := util.ToHTML(fmt.Sprintf(`<a href=%slogin>Login</a>`, config.Fullurl))
 
-		err = createUsersTable() //create users table
+		err := createUsersTable() //create users table
 		if err != nil {
 			res = append(res, JsonResp{
 				Status:  "0",

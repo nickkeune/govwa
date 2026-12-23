@@ -1,9 +1,11 @@
 package middleware
 
 import (
+	"crypto/subtle"
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"regexp"
 	"time"
 
@@ -75,4 +77,50 @@ func (this *Class) DetectSQLMap(h httprouter.Handle) httprouter.Handle {
 			h(w, r, ps)
 		}
 	}
+}
+
+// CSRFProtect rejects state-changing requests that do not carry the session's
+// CSRF token in the X-CSRF-Token header or csrf_token form field, or that
+// come from a different origin.
+func (this *Class) CSRFProtect(h httprouter.Handle) httprouter.Handle {
+	var sess = session.New()
+	return func(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			h(w, r, ps)
+			return
+		}
+
+		if !SameOrigin(r) {
+			csrfFailure(w, r, "cross-origin request")
+			return
+		}
+
+		expected := sess.GetSession(r, session.CSRFKey)
+		got := r.Header.Get("X-CSRF-Token")
+		if got == "" {
+			got = r.PostFormValue("csrf_token")
+		}
+		if expected == "" || subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
+			csrfFailure(w, r, "invalid CSRF token")
+			return
+		}
+		h(w, r, ps)
+	}
+}
+
+// SameOrigin reports false when the request carries an Origin header naming
+// a different host.
+func SameOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	return err == nil && u.Host == r.Host
+}
+
+func csrfFailure(w http.ResponseWriter, r *http.Request, reason string) {
+	log.Printf("CSRF check failed for %s %s: %s", r.Method, r.URL.Path, reason)
+	http.Error(w, "Forbidden", http.StatusForbidden)
 }

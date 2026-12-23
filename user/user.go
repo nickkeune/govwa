@@ -5,16 +5,17 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"crypto/md5"
 	"database/sql"
-	"encoding/hex"
 	"html/template"
+	"time"
 
 	"github.com/govwa/util"
 	"github.com/govwa/util/config"
 	"github.com/govwa/user/session"
 	"github.com/govwa/util/database"
 	"github.com/govwa/util/middleware"
+	"github.com/govwa/util/password"
+	"github.com/govwa/util/ratelimit"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -27,6 +28,10 @@ uname : user1
 pass : govwauser1
 
 */
+
+// loginLimiter caps login POSTs per client IP so bcrypt work cannot be used
+// to exhaust the server or brute-force passwords.
+var loginLimiter = ratelimit.New(10, time.Minute)
 
 type Self struct{} //oop like syntax
 
@@ -51,6 +56,7 @@ func LoginViewHandler(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 	ok, err := database.CheckDatabase()
 	if !ok || err != nil{
 		util.Redirect(w, r, "setup", 302) //if no database will redirect to setup page
+		return
 	}
 	
 	/* value of data will send to client over template */
@@ -62,15 +68,30 @@ func LoginViewHandler(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 
 	if s.IsLoggedIn(r) { //if user session isset wkwk redirect to index page
 		util.Redirect(w, r, "index", 302)
+		return
 	}
 
 	if r.Method == "POST" {
+
+		if !middleware.SameOrigin(r) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+
+		if !loginLimiter.Allow(ratelimit.ClientIP(r)) {
+			log.Println("Login rate limit exceeded")
+			data["message"] = template.HTML("<div id=\"message\" class=\"alert alert-danger\"><p>Too many login attempts, try again in a minute</p></div>")
+			w.WriteHeader(http.StatusTooManyRequests)
+			util.SafeRender(w, r, "template.login", data)
+			return
+		}
 
 		if !validateForm(w,r,ps) {
 			data["message"] = template.HTML("<div id=\"message\" class=\"alert alert-danger\"><p>Empty Username or Password</p></div>")
 		}else{
 			if loginAction(w, r, ps) {
 				util.Redirect(w, r, "index", 302)
+				return
 			} else {
 				//the best solution instead of using ajax request
 				data["message"] = template.HTML("<div id=\"message\" class=\"alert alert-danger\"><p>Incorrect Username or Password</p></div>")
@@ -85,24 +106,37 @@ func loginAction(w http.ResponseWriter, r *http.Request, _ httprouter.Params) bo
 
 	/* handler for login action */
 	uname := r.FormValue("username")
-	pass := Md5Sum(r.FormValue("password"))
+	pass := r.FormValue("password")
 
-	uData := checkUserQuery(uname, pass) //handle user data from db
-	if uData.cnt == 1 {
-		s := session.New()
-
-		/* save user data to session */
-		sessionData := make(map[string]string)
-		sessionData["uname"] = uData.uname
-		sessionData["id"] = strconv.Itoa(uData.id)
-
-		s.SetSession(w, r, sessionData)
-		util.SetCookie(w, "Uid", strconv.Itoa(uData.id)) //save user_id to cookie
-		log.Println("Login Success")
-		return true
-	} else {
+	uData, err := findUser(uname)
+	if err != nil {
+		if err != sql.ErrNoRows {
+			log.Println(err.Error())
+		}
+		password.CompareDummy(pass)
 		return false
 	}
+
+	ok, needsRehash := password.Verify(uData.hash, pass)
+	if !ok {
+		return false
+	}
+	if needsRehash {
+		if err := updatePasswordHash(uData.id, pass); err != nil {
+			log.Println(err.Error())
+		}
+	}
+
+	s := session.New()
+
+	/* save user data to session */
+	sessionData := make(map[string]string)
+	sessionData["uname"] = uData.uname
+	sessionData["id"] = strconv.Itoa(uData.id)
+
+	s.SetSession(w, r, sessionData)
+	log.Println("Login Success")
+	return true
 }
 
 func Logout(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
@@ -126,38 +160,34 @@ func validateForm(w http.ResponseWriter, r *http.Request, _ httprouter.Params)bo
 type UserData struct {
 	id    int
 	uname string
-	cnt int
+	hash  string
 }
 
-var db *sql.DB
-
-func checkUserQuery(username, pass string) *UserData {
-	/* this function will check rows num which return from query */
+func findUser(username string) (*UserData, error) {
 	db, err := database.Connect()
 	if err != nil {
-		log.Println(err.Error())
+		return nil, err
 	}
 
-	var uData = UserData{} //inisialize empty userdata
+	const query = `SELECT id, uname, pass FROM Users WHERE uname=? LIMIT 1`
 
-	const (
-		sql = `SELECT id, uname, COUNT(*) as cnt
-						FROM Users 
-						WHERE uname=? 
-						AND pass=?`)
-
-	stmt, err := db.Prepare(sql)
+	var uData UserData
+	err = db.QueryRow(query, username).Scan(&uData.id, &uData.uname, &uData.hash)
 	if err != nil {
-		log.Println(err.Error())
+		return nil, err
 	}
-	defer stmt.Close()
-	err = stmt.QueryRow(username, pass).Scan(&uData.id, &uData.uname, &uData.cnt)
-	return &uData
-
+	return &uData, nil
 }
 
-func Md5Sum(text string) string {
-	hasher := md5.New()
-	hasher.Write([]byte(text))
-	return hex.EncodeToString(hasher.Sum(nil))
+func updatePasswordHash(id int, plain string) error {
+	hash, err := password.Hash(plain)
+	if err != nil {
+		return err
+	}
+	db, err := database.Connect()
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(`UPDATE Users SET pass=? WHERE id=?`, hash, id)
+	return err
 }

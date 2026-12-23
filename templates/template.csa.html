@@ -7,6 +7,9 @@
                 <!-- <span class="subheader">SQL Injection Vulnerability</span> -->
                 <p>Hello json</p>
                 <p>Verify your account to view full profile:</p>
+                {{if .verified}}
+                <div id="alert" class="alert alert-success"><p>Account Verified</p></div>
+                {{else}}
                 <div id="alert" style="display: none"></div> 
                 <div class="well">
                     <form class="form-inline" id="otpform">
@@ -14,9 +17,11 @@
                         <label for="otp" style="color:#428bca;font-family:Open Sans; font-weight:500">Input Your Verfication Code:</label>
                         <input type="text" class="form-control" name="otp" id="otp">
                         <button type="button" id="vrf" class="btn btn-small btn-primary">Verify</button>
+                        <button type="button" id="send" class="btn btn-small btn-default">Send Code</button>
                     </div>
                    </form>
                 </div>
+                {{end}}
                 <div class="more-info">
                         <span>More Info :</span>
                         <a target="_blank" href="https://api.jquery.com/jquery.post/">https://api.jquery.com/jquery.post/</a>
@@ -26,27 +31,32 @@
         </div>
     </div>
 </div>
-{{.js}}
 <script>
+    function showAlert(ok, message){
+        $("#alert").removeClass("alert alert-success alert-danger")
+        $("#alert").addClass(ok ? "alert alert-success" : "alert alert-danger")
+        $("#alert").text(message)
+        $("#alert").show()
+    }
+    function handle(xhr){
+        var res = xhr.responseJSON
+        showAlert(false, res && res[0] ? res[0].message : "Request failed")
+    }
+    $("#send").on('click', function(){
+        $.post("{{.weburl}}sendcode")
+        .done(function(res){ showAlert(res[0].code == 1, res[0].message) })
+        .fail(handle)
+    });
     $("#vrf").on('click', function(){
         var data = $("#otpform").serialize()
-        url = "{{.url}}verify"
-        $.post(url,data)
+        $.post("{{.weburl}}verify", data)
         .done(function(res){
-            if(res[0].code != 1){
-                $("#alert").removeClass("alert alert-success")
-                $("#alert").addClass("alert alert-danger")
-                $("#alert").html("<p>Wrong OTP</p>")
-                $("#alert").show()
-                $("#alert").delay(2000).fadeOut();
-            }else{
-                $("#alert").removeClass("alert alert-danger")
-                $("#alert").addClass("alert alert-success")
-                $("#alert").html("<p>Account Verified</p>")
-                $("#alert").show()
-                //$("#alert").delay(2000).fadeOut();
+            showAlert(res[0].code == 1, res[0].message)
+            if(res[0].code == 1){
+                window.location.reload()
             }
         })
+        .fail(handle)
     });
 </script>
 {{template "template.footer"}} {{ end }}

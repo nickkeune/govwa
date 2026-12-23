@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 
 	"github.com/julienschmidt/httprouter"
@@ -11,6 +12,7 @@ import (
 	"github.com/govwa/user"
 	"github.com/govwa/util"
 	"github.com/govwa/util/config"
+	"github.com/govwa/util/database"
 	"github.com/govwa/util/middleware"
 	"github.com/govwa/vulnerability/csa"
 	"github.com/govwa/vulnerability/idor"
@@ -30,11 +32,7 @@ const (
      °°°°°°°°°   °°°°°°       °°°           °°°   °°°      °°°°°   °°°°° `
 )
 
-//index and set cookie
-
 func indexHandler(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
-
-	util.SetCookieLevel(w, r, "low") //set cookie Level default to low
 
 	data := make(map[string]interface{})
 	data["title"] = "Index"
@@ -45,6 +43,10 @@ func indexHandler(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 func main() {
 
 	fmt.Println(banner)
+
+	if _, err := database.Connect(); err != nil {
+		log.Printf("Database not reachable yet, will retry on first use: %s", err.Error())
+	}
 
 	mw := middleware.New()
 	router := httprouter.New()

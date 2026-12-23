@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"database/sql"
 	"html/template"
+	"time"
 
 	"github.com/govwa/util"
 	"github.com/govwa/util/config"
@@ -14,6 +15,7 @@ import (
 	"github.com/govwa/util/database"
 	"github.com/govwa/util/middleware"
 	"github.com/govwa/util/password"
+	"github.com/govwa/util/ratelimit"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -26,6 +28,10 @@ uname : user1
 pass : govwauser1
 
 */
+
+// loginLimiter caps login POSTs per client IP so bcrypt work cannot be used
+// to exhaust the server or brute-force passwords.
+var loginLimiter = ratelimit.New(10, time.Minute)
 
 type Self struct{} //oop like syntax
 
@@ -66,6 +72,14 @@ func LoginViewHandler(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 	}
 
 	if r.Method == "POST" {
+
+		if !loginLimiter.Allow(ratelimit.ClientIP(r)) {
+			log.Println("Login rate limit exceeded")
+			data["message"] = template.HTML("<div id=\"message\" class=\"alert alert-danger\"><p>Too many login attempts, try again in a minute</p></div>")
+			w.WriteHeader(http.StatusTooManyRequests)
+			util.SafeRender(w, r, "template.login", data)
+			return
+		}
 
 		if !validateForm(w,r,ps) {
 			data["message"] = template.HTML("<div id=\"message\" class=\"alert alert-danger\"><p>Empty Username or Password</p></div>")

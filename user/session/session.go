@@ -30,11 +30,28 @@ func New() *Self {
 var store = newStore()
 
 func newStore() *sessions.CookieStore {
-	s := sessions.NewCookieStore([]byte(config.Cfg.Sessionkey))
+	s := sessions.NewCookieStore(signingKey(config.Cfg.Sessionkey))
 	s.MaxAge(maxAge) // server-side age limit matches the browser expiry
 	s.Options.HttpOnly = true
 	s.Options.SameSite = http.SameSiteLaxMode
 	return s
+}
+
+const minKeyLen = 32
+
+// signingKey returns the configured session key, or a random per-process key
+// when none of adequate length is configured. Sessions are tracked in memory,
+// so a per-process key loses nothing on restart.
+func signingKey(configured string) []byte {
+	if len(configured) >= minKeyLen {
+		return []byte(configured)
+	}
+	log.Printf("session key missing or shorter than %d bytes; using a random key", minKeyLen)
+	k := make([]byte, 64)
+	if _, err := rand.Read(k); err != nil {
+		panic(err)
+	}
+	return k
 }
 
 func cookieOptions(r *http.Request, age int) *sessions.Options {

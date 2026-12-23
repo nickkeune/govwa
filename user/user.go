@@ -73,6 +73,11 @@ func LoginViewHandler(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 
 	if r.Method == "POST" {
 
+		if !middleware.SameOrigin(r) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+
 		if !loginLimiter.Allow(ratelimit.ClientIP(r)) {
 			log.Println("Login rate limit exceeded")
 			data["message"] = template.HTML("<div id=\"message\" class=\"alert alert-danger\"><p>Too many login attempts, try again in a minute</p></div>")

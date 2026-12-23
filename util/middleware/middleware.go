@@ -91,12 +91,9 @@ func (this *Class) CSRFProtect(h httprouter.Handle) httprouter.Handle {
 			return
 		}
 
-		if origin := r.Header.Get("Origin"); origin != "" {
-			u, err := url.Parse(origin)
-			if err != nil || u.Host != r.Host {
-				csrfFailure(w, r, "cross-origin request")
-				return
-			}
+		if !SameOrigin(r) {
+			csrfFailure(w, r, "cross-origin request")
+			return
 		}
 
 		expected := sess.GetSession(r, session.CSRFKey)
@@ -110,6 +107,17 @@ func (this *Class) CSRFProtect(h httprouter.Handle) httprouter.Handle {
 		}
 		h(w, r, ps)
 	}
+}
+
+// SameOrigin reports false when the request carries an Origin header naming
+// a different host.
+func SameOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	return err == nil && u.Host == r.Host
 }
 
 func csrfFailure(w http.ResponseWriter, r *http.Request, reason string) {
